@@ -1,0 +1,362 @@
+openapi: "3.0.3"
+info:
+  title: Charity Campaign API
+  version: 2.0.0
+  description: API для управления благотворительными сборами с полным CRUD
+servers:
+  - url: http://127.0.0.1:8000
+    description: Локальный сервер разработки
+  - url: http://localhost:8000
+    description: Альтернативный локальный сервер
+
+paths:
+  /campaigns:
+    get:
+      summary: Получить список всех активных сборов
+      operationId: listCampaigns
+      tags:
+        - campaigns
+      responses:
+        '200':
+          description: Список активных сборов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Campaign'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    
+    post:
+      summary: Создать новый сбор
+      operationId: createCampaign
+      tags:
+        - campaigns
+      requestBody:
+        description: Данные нового сбора
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CampaignInputForm'
+      responses:
+        '201':
+          description: Сбор успешно создан
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Сбор успешно создан!"
+                  campaign:
+                    $ref: '#/components/schemas/Campaign'
+        '400':
+          description: Ошибка валидации данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /campaigns/{pk}:
+    get:
+      summary: Получить информацию о конкретном сборе
+      operationId: getCampaignById
+      tags:
+        - campaigns
+      parameters:
+        - name: pk
+          in: path
+          required: true
+          description: ID сбора
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Сбор найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+        '404':
+          description: Сбор не найден или неактивен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    
+    delete:
+      summary: Удалить сбор
+      operationId: deleteCampaign
+      tags:
+        - campaigns
+      parameters:
+        - name: pk
+          in: path
+          required: true
+          description: ID сбора
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '204':
+          description: Сбор успешно удален
+        '404':
+          description: Сбор не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /campaigns/{pk}/donate:
+    patch:
+      summary: Сделать пожертвование по сбору
+      operationId: donateToCampaign
+      tags:
+        - campaigns
+      parameters:
+        - name: pk
+          in: path
+          required: true
+          description: ID сбора
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        description: Сумма пожертвования
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Donation'
+      responses:
+        '200':
+          description: Пожертвование успешно обработано
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Спасибо за пожертвование 500 ₽!"
+                  campaign:
+                    $ref: '#/components/schemas/Campaign'
+        '400':
+          description: Невалидная сумма или данные
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          description: Сбор не найден или неактивен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    Campaign:
+      type: object
+      required:
+        - id
+        - title
+        - goal
+        - collected
+        - created_at
+        - is_active
+      properties:
+        id:
+          type: integer
+          example: 1
+          readOnly: true
+        title:
+          type: string
+          example: "Помощь детскому дому"
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+          example: "Собираем средства на ремонт и учебные материалы."
+        image:
+          type: string
+          format: uri
+          nullable: true
+          example: "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?w=400&h=300&fit=crop"
+        goal:
+          type: number
+          format: decimal
+          example: 100000.00
+          minimum: 0.01
+          maximum: 9999999999.99
+        collected:
+          type: number
+          format: decimal
+          example: 65000.00
+          minimum: 0
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          example: "15.12.2024 14:30"
+          readOnly: true
+        is_active:
+          type: boolean
+          example: true
+          readOnly: true
+
+    CampaignInput:
+      type: object
+      required:
+        - title
+        - goal
+      properties:
+        title:
+          type: string
+          example: "Помощь детскому дому"
+          minLength: 3
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+          example: "Собираем средства на ремонт и учебные материалы."
+          minLength: 10
+        image:
+          type: string
+          format: uri
+          nullable: true
+          example: "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?w=400&h=300&fit=crop"
+        goal:
+          type: number
+          format: decimal
+          example: 100000.00
+          minimum: 0.01
+          maximum: 9999999999.99
+
+    CampaignInputForm:
+      type: object
+      required:
+        - title
+        - goal
+      properties:
+        title:
+          type: string
+          example: "Помощь детскому дому"
+        description:
+          type: string
+          nullable: true
+          example: "Собираем средства на ремонт и учебные материалы."
+        image:
+          type: string
+          format: binary
+          description: Файл изображения (до 5MB)
+        goal:
+          type: number
+          example: 100000.00
+
+    Donation:
+      type: object
+      required:
+        - amount
+      properties:
+        amount:
+          type: number
+          format: decimal
+          example: 500.00
+          minimum: 1
+          maximum: 9999999999.99
+          description: Сумма пожертвования в рублях
+
+    Error:
+      type: object
+      required:
+        - success
+        - error
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: "Сбор не найден"
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            amount: ["Минимальная сумма пожертвования: 1 ₽"]
+
+    ValidationError:
+      type: object
+      required:
+        - success
+        - errors
+      properties:
+        success:
+          type: boolean
+          example: false
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            title: ["Это поле обязательно."]
+            goal: ["Целевая сумма должна быть больше 0"]
+            amount: ["Минимальная сумма пожертвования: 1 ₽"]
+
+  responses:
+    SuccessResponse:
+      description: Успешный ответ
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: true
+              message:
+                type: string
+              campaign:
+                $ref: '#/components/schemas/Campaign'
+
+  parameters:
+    CampaignIdParam:
+      name: pk
+      in: path
+      required: true
+      description: ID кампании
+      schema:
+        type: integer
+        example: 1
+
+tags:
+  - name: campaigns
+    description: Операции с благотворительными сборами
